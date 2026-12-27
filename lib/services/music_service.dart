@@ -102,8 +102,23 @@ class MusicService {
     if (existing != null) return existing;
 
     final manifest = await _yt.videos.streamsClient.getManifest(track.id);
-    final audioStreamInfo = manifest.audioOnly.withHighestBitrate();
-    final stream = _yt.videos.streamsClient.get(audioStreamInfo);
+    StreamInfo? streamInfo;
+    if (manifest.audioOnly.isNotEmpty) {
+      final mp4Audio = manifest.audioOnly
+          .where((s) => s.container.name.toLowerCase() == 'mp4')
+          .toList();
+      streamInfo = mp4Audio.isNotEmpty
+          ? mp4Audio.withHighestBitrate()
+          : manifest.audioOnly.withHighestBitrate();
+    } else if (manifest.muxed.isNotEmpty) {
+      streamInfo = manifest.muxed.withHighestBitrate();
+    }
+
+    if (streamInfo == null) {
+      throw Exception('No se encontró flujo de audio disponible para ${track.title}');
+    }
+
+    final stream = _yt.videos.streamsClient.get(streamInfo);
 
     final dir = await _getCacheDir();
     final tempFile = File('${dir.path}/${_cacheKey(track.id)}.tmp');
@@ -114,9 +129,11 @@ class MusicService {
     await sink.flush();
     await sink.close();
 
-    if (await tempFile.exists()) {
-      await tempFile.rename(finalFile.path);
+    if (!await tempFile.exists() || await tempFile.length() == 0) {
+      throw Exception('El archivo de audio descargado está vacío');
     }
+
+    await tempFile.rename(finalFile.path);
     return finalFile;
   }
 
