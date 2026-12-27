@@ -172,6 +172,57 @@ class _PlayerHomeScreenState extends State<PlayerHomeScreen> {
     }
   }
 
+  Future<void> _openSettingsDialog() async {
+    final currentUrl = await _musicService.getBaseUrl();
+    final currentKey = await _musicService.getApiKey();
+    final urlCtrl = TextEditingController(text: currentUrl);
+    final keyCtrl = TextEditingController(text: currentKey);
+
+    if (!mounted) return;
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Configurar API Sonica'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: urlCtrl,
+              decoration: const InputDecoration(
+                labelText: 'URL del Servidor Sonica',
+                hintText: 'http://192.168.1.10:3000',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: keyCtrl,
+              decoration: const InputDecoration(
+                labelText: 'API Key (opcional)',
+                hintText: 'snk_live_...',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              await _musicService.saveConfig(urlCtrl.text, keyCtrl.text);
+              if (ctx.mounted) Navigator.pop(ctx);
+              if (mounted) {
+                setState(() => _statusText = 'API Sonica guardada');
+              }
+            },
+            child: const Text('Guardar'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final currentTrack =
@@ -183,6 +234,11 @@ class _PlayerHomeScreenState extends State<PlayerHomeScreen> {
       appBar: AppBar(
         title: const Text('Kaze Music'),
         actions: [
+          IconButton(
+            tooltip: 'Configurar API Sonica',
+            icon: const Icon(Icons.settings),
+            onPressed: _openSettingsDialog,
+          ),
           IconButton(
             tooltip: 'Recap Mensual',
             icon: const Icon(Icons.bar_chart_rounded),
